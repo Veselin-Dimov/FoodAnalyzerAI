@@ -59,6 +59,11 @@ def get_response_json_schema() -> Dict[str, Any]:
                             "type": "NUMBER",
                             "description": "Количество въглехидрати в грамове за оценения грамаж.",
                         },
+                        "allergens": {
+                            "type": "ARRAY",
+                            "description": "Потенциални алергени в съставката на български език (напр. глутен, яйца, млечни продукти, ядки, соя). Празен списък, ако няма.",
+                            "items": {"type": "STRING"},
+                        },  
                     },
                     "required": [
                         "name",
@@ -66,6 +71,7 @@ def get_response_json_schema() -> Dict[str, Any]:
                         "proteins_g",
                         "fats_g",
                         "carbs_g",
+                        "allergens",
                     ],
                 },
             },

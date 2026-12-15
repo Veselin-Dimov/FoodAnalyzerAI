@@ -2,6 +2,7 @@
 
 import json
 import pytest
+from app.prompts import get_response_json_schema
 from app.schemas import SchemaValidationError, parse_nutrition_response
 from tests.conftest import SAMPLE_MODEL_JSON
 
@@ -56,3 +57,31 @@ def test_rejects_missing_ingredients_list():
 def test_rejects_malformed_json():
     with pytest.raises(SchemaValidationError, match="Невалиден JSON"):
         parse_nutrition_response("{broken json")
+
+
+def test_schema_contains_allergens_list():
+    ingredient_schema = get_response_json_schema()["properties"]["ingredients"]["items"]
+
+    assert ingredient_schema["properties"]["allergens"]["type"] == "ARRAY"
+    assert ingredient_schema["properties"]["allergens"]["items"]["type"] == "STRING"
+    assert "allergens" in ingredient_schema["required"]
+
+
+def test_parsed_ingredients_contain_allergens():
+    model_json = json.dumps(
+        {
+            "dish_name": "Сандвич с яйце",
+            "ingredients": [
+                {"name": "Хляб", "estimated_grams": 60, "proteins_g": 5.4,
+                 "fats_g": 2.4, "carbs_g": 27.0, "allergens": ["глутен"]},
+                {"name": "Домат", "estimated_grams": 80, "proteins_g": 0.7,
+                 "fats_g": 0.2, "carbs_g": 3.1, "allergens": []},
+            ],
+        },
+        ensure_ascii=False,
+    )
+
+    ingredients = parse_nutrition_response(model_json).to_dict()["ingredients"]
+
+    assert ingredients[0]["allergens"] == ["глутен"]
+    assert ingredients[1]["allergens"] == []

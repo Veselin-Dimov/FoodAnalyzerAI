@@ -22,6 +22,7 @@ class IngredientNutrition:
     proteins_g: float
     fats_g: float
     carbs_g: float
+    allergens: List[str]
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -30,6 +31,7 @@ class IngredientNutrition:
             "proteins_g": round(self.proteins_g, 1),
             "fats_g": round(self.fats_g, 1),
             "carbs_g": round(self.carbs_g, 1),
+            "allergens": self.allergens,
         }
 
 
@@ -103,6 +105,17 @@ def _to_non_negative_float(value: Any, field_name: str) -> float:
     return round(num, 1)
 
 
+def _to_allergen_list(value: Any, field_name: str) -> List[str]:
+    """Проверява, че алергените са списък от текст; липсващото поле дава празен списък."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise SchemaValidationError(
+            f"Полето '{field_name}' трябва да бъде списък от текст, получено: {value!r}"
+        )
+    return value
+
+
 def compute_totals(ingredients: List[IngredientNutrition]) -> NutritionTotals:
     """Изчислява сумарния грамаж, макронутриентите и калориите по формулата на Атуотър."""
     total_grams = sum(i.estimated_grams for i in ingredients)
@@ -161,6 +174,9 @@ def parse_nutrition_response(
         carbs_g = _to_non_negative_float(
             item.get("carbs_g"), f"ingredients[{idx}].carbs_g"
         )
+        allergens = _to_allergen_list(
+            item.get("allergens"), f"ingredients[{idx}].allergens"
+        )
 
         parsed_ingredients.append(
             IngredientNutrition(
@@ -169,6 +185,7 @@ def parse_nutrition_response(
                 proteins_g=proteins_g,
                 fats_g=fats_g,
                 carbs_g=carbs_g,
+                allergens=allergens,
             )
         )
 

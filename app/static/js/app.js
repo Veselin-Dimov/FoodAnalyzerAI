@@ -8,6 +8,16 @@ $(function () {
     let latestJsonData = null;
     let selectedSampleBlob = null;
 
+    // Задача 1: цвят на значката за алергените от условието; всички останали са сиви
+    const ALLERGEN_BADGE_CLASSES = {
+        "глутен": "text-bg-warning",
+        "яйца": "text-bg-info",
+        "млечни продукти": "text-bg-primary",
+        "ядки": "text-bg-danger",
+        "соя": "text-bg-success"
+    };
+    const DEFAULT_ALLERGEN_BADGE_CLASS = "text-bg-secondary";
+
     function showError(message) {
         $("#alertMessage").text(message);
         $("#alertContainer").removeClass("d-none");
@@ -137,7 +147,12 @@ $(function () {
         } else {
             $.each(ingredients, function (_idx, item) {
                 const $row = $("<tr>");
-                $row.append($("<td>").addClass("fw-semibold").text(item.name));
+                const $nameCell = $("<td>").addClass("fw-semibold").text(item.name);
+                $.each(item.allergens, function (_index, allergenName) {
+                    const badgeClass = ALLERGEN_BADGE_CLASSES[allergenName] || DEFAULT_ALLERGEN_BADGE_CLASS;
+                    $nameCell.append(" ", $("<span>").addClass("badge " + badgeClass).text(allergenName));
+                });
+                $row.append($nameCell);
                 $row.append($("<td>").addClass("text-end").text(Number(item.estimated_grams).toFixed(1)));
                 $row.append($("<td>").addClass("text-end text-primary").text(Number(item.proteins_g).toFixed(1)));
                 $row.append($("<td>").addClass("text-end text-warning-emphasis").text(Number(item.fats_g).toFixed(1)));
