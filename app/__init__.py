@@ -23,6 +23,8 @@ def create_app(
     app.config["MAX_CONTENT_LENGTH"] = app_settings.max_upload_bytes + (512 * 1024)
     app.config["APP_SETTINGS"] = app_settings
     app.config["GEMINI_CLIENT"] = gemini_client or GeminiNutritionClient(app_settings)
+    # Задача 3: кеш на резултатите по ключ (SHA-256 хеш на снимката, модел)
+    app.config["ANALYSIS_CACHE"] = {}
 
     @app.errorhandler(413)
     def request_entity_too_large(_err):

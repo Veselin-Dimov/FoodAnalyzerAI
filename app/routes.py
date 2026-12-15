@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 import asyncio
+import hashlib
 import time
 from flask import Blueprint, current_app, jsonify, render_template, request
 
@@ -23,6 +24,10 @@ def _get_gemini_client() -> GeminiNutritionClient:
     return current_app.config["GEMINI_CLIENT"]
 
 
+def _get_analysis_cache() -> dict:
+    return current_app.config["ANALYSIS_CACHE"]
+
+
 def _extract_uploaded_image():
     config = _get_config()
     if "image" not in request.files:
@@ -31,11 +36,13 @@ def _extract_uploaded_image():
     if not uploaded or not (uploaded.filename or "").strip():
         raise ImageValidationError("Не е избран файл с изображение.")
     raw_bytes = uploaded.read()
-    return validate_and_prepare_image(
+    prepared_img = validate_and_prepare_image(
         raw_bytes,
         allowed_mime_types=config.allowed_mime_types,
         max_bytes=config.max_upload_bytes,
     )
+    # Задача 3: SHA-256 хешът на каченото изображение е част от ключа за кеша
+    return prepared_img, hashlib.sha256(raw_bytes).hexdigest()
 
 
 @web_bp.get("/")
@@ -68,12 +75,16 @@ def health():
 def analyze_sync():
     """Синхронен REST ендпойнт за анализ на снимка с хранителни продукти."""
     try:
-        prepared_img = _extract_uploaded_image()
-        requested_model = request.form.get("model")
-        result = _get_gemini_client().analyze_image_sync(
-            prepared_img, model_name=requested_model
-        )
-        return jsonify(result.to_dict()), 200
+        prepared_img, image_hash = _extract_uploaded_image()
+        model_name = _get_config().resolve_model(request.form.get("model"))
+        analysis_cache = _get_analysis_cache()
+        cache_key = (image_hash, model_name)
+        if cache_key not in analysis_cache:
+            result = _get_gemini_client().analyze_image_sync(
+                prepared_img, model_name=model_name
+            )
+            analysis_cache[cache_key] = result.to_dict()
+        return jsonify(analysis_cache[cache_key]), 200
     except ImageValidationError as exc:
         return jsonify({"error": str(exc)}), 400
     except GeminiServiceError as exc:
@@ -84,12 +95,16 @@ def analyze_sync():
 async def analyze_async():
     """Асинхронен REST ендпойнт (async/await) за анализ на снимка с хранителни продукти."""
     try:
-        prepared_img = _extract_uploaded_image()
-        requested_model = request.form.get("model")
-        result = await _get_gemini_client().analyze_image_async(
-            prepared_img, model_name=requested_model
-        )
-        return jsonify(result.to_dict()), 200
+        prepared_img, image_hash = _extract_uploaded_image()
+        model_name = _get_config().resolve_model(request.form.get("model"))
+        analysis_cache = _get_analysis_cache()
+        cache_key = (image_hash, model_name)
+        if cache_key not in analysis_cache:
+            result = await _get_gemini_client().analyze_image_async(
+                prepared_img, model_name=model_name
+            )
+            analysis_cache[cache_key] = result.to_dict()
+        return jsonify(analysis_cache[cache_key]), 200
     except ImageValidationError as exc:
         return jsonify({"error": str(exc)}), 400
     except GeminiServiceError as exc:
@@ -100,7 +115,7 @@ async def analyze_async():
 async def compare_models():
     """Асинхронно паралелно сравнение на два Gemini модела върху една и съща снимка."""
     try:
-        prepared_img = _extract_uploaded_image()
+        prepared_img, _ = _extract_uploaded_image()
         gemini_client = _get_gemini_client()
         start_time = time.perf_counter()
         # Официалните заместители на gemini-2.5-flash и gemini-2.0-flash от условието
