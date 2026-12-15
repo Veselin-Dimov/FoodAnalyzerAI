@@ -116,6 +116,16 @@ $(function () {
             });
     });
 
+    // Задача 3: ширина, aria-valuenow и текст на един сегмент от лентата progress-stacked
+    function setKcalShare(segmentSelector, macroKcal, totalMacroKcal) {
+        const percent = totalMacroKcal > 0 ? (macroKcal / totalMacroKcal) * 100 : 0;
+        $(segmentSelector)
+            .css("width", percent + "%")
+            .attr("aria-valuenow", Math.round(percent))
+            .find(".progress-bar")
+            .text(percent > 0 ? Math.round(percent) + "%" : "");
+    }
+
     // Рендериране на резултата в JSON панела и Bootstrap таблицата
     function renderAnalysisResult(data) {
         latestJsonData = data;
@@ -136,6 +146,15 @@ $(function () {
         $("#totalFats, #footFats").text(Number(totals.fats_g || 0).toFixed(1));
         $("#totalCarbs, #footCarbs").text(Number(totals.carbs_g || 0).toFixed(1));
         $("#totalKcal").text(Number(totals.estimated_kcal || 0).toFixed(0));
+
+        // Задача 3: калории по Атуотър (4 kcal/g белтъци, 9 kcal/g мазнини, 4 kcal/g въглехидрати)
+        const proteinKcal = 4 * Number(totals.proteins_g || 0);
+        const fatKcal = 9 * Number(totals.fats_g || 0);
+        const carbKcal = 4 * Number(totals.carbs_g || 0);
+        const totalMacroKcal = proteinKcal + fatKcal + carbKcal;
+        setKcalShare("#proteinKcalBar", proteinKcal, totalMacroKcal);
+        setKcalShare("#fatKcalBar", fatKcal, totalMacroKcal);
+        setKcalShare("#carbKcalBar", carbKcal, totalMacroKcal);
 
         const $tbody = $("#ingredientsTableBody").empty();
         const ingredients = Array.isArray(data.ingredients) ? data.ingredients : [];
