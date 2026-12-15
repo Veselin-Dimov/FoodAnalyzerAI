@@ -4,8 +4,14 @@
 
 from __future__ import annotations
 import os
+
+from dotenv import load_dotenv
+
 from app import create_app
 
+
+# Зарежда файла .env преди create_app(), за да прочете AppConfig ключа GEMINI_API_KEY.
+load_dotenv()
 
 app = create_app()
 

@@ -8,7 +8,7 @@
 ## Функционалност
 - Качване на снимка с хранителни продукти (JPEG, PNG, WEBP) през уеб интерфейс с **Bootstrap 5** и **jQuery**.
 - Синхронна (`POST /api/analyze`) и асинхронна (`POST /api/analyze-async`) интеграция с **Google Gemini Multimodal API** (`gemini-2.5-flash` по подразбиране).
-- Конфигуриран `GEMINI_API_KEY` директно в `app/config.py` (с възможност и за презаписване чрез променлива на средата).
+- `GEMINI_API_KEY` се зарежда от локалния файл `.env` (шаблон: `.env.example`) или от променлива на средата; ключът не се пази в кода.
 - Гарантиран структуриран JSON отговор (`responseSchema`), съдържащ за всяка разпозната съставка:
   - `name` — име на съставката;
   - `estimated_grams` — приблизително количество грамаж (g);
@@ -24,6 +24,7 @@
 python3 -m venv .venv
 source .venv/bin/activate  # За Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+cp .env.example .env       # За Windows: copy .env.example .env, след това се задава GEMINI_API_KEY в .env
 python run.py
 ```
 
