@@ -166,17 +166,14 @@ $(function () {
         $("#nutritionSummaryContent").removeClass("d-none");
     }
 
-    // Изпращане на AJAX заявка чрез jQuery
-    $("#analyzeForm").on("submit", function (e) {
-        e.preventDefault();
-        hideError();
-
+        // Избраната снимка (файл или примерна) във FormData; null и съобщение за грешка, ако няма снимка
+    function createImageFormData() {
         const fileInput = $("#imageInput")[0];
         const hasUploadedFile = fileInput.files && fileInput.files.length > 0;
 
         if (!hasUploadedFile && !selectedSampleBlob) {
             showError("Моля, изберете снимка с хранителни продукти или натиснете „Зареди примерна снимка“.");
-            return;
+            return null;
         }
 
         const formData = new FormData();
@@ -184,6 +181,38 @@ $(function () {
             formData.append("image", fileInput.files[0]);
         } else {
             formData.append("image", selectedSampleBlob, "sample_meal.png");
+        }
+        return formData;
+    }
+
+    // Задача 2: JSON отговорът в панел 2, а моделите, калориите и времето в панел 4
+    function renderComparisonResult(data) {
+        latestJsonData = data;
+        $("#jsonOutput").html(syntaxHighlightJson(data));
+        $("#copyJsonBtn, #downloadJsonBtn").prop("disabled", false);
+
+        const $tbody = $("#comparisonTableBody").empty();
+        $.each(data.results, function (_index, result) {
+            const $row = $("<tr>");
+            $row.append($("<td>").addClass("fw-semibold").text(result.model_used));
+            $row.append($("<td>").text(result.dish_name));
+            $row.append($("<td>").addClass("text-end").text(Number(result.totals.estimated_kcal).toFixed(1)));
+            $tbody.append($row);
+        });
+
+        $("#averageKcal").text(Number(data.average_estimated_kcal).toFixed(1));
+        $("#executionTime").text(Number(data.execution_time_seconds).toFixed(2));
+        $("#comparisonCard").removeClass("d-none");
+    }
+
+    // Изпращане на AJAX заявка чрез jQuery
+    $("#analyzeForm").on("submit", function (e) {
+        e.preventDefault();
+        hideError();
+
+        const formData = createImageFormData();
+        if (!formData) {
+            return;
         }
         formData.append("model", $("#modelSelect").val());
 
@@ -215,6 +244,44 @@ $(function () {
                 $("#submitBtn").prop("disabled", false);
                 $("#submitSpinner").addClass("d-none");
                 $("#submitBtnText").removeClass("d-none");
+            }
+        });
+    });
+
+        // Задача 2: паралелно сравнение на двата модела чрез /api/compare-models
+    $("#compareModelsBtn").on("click", function () {
+        hideError();
+
+        const formData = createImageFormData();
+        if (!formData) {
+            return;
+        }
+
+        $("#compareModelsBtn").prop("disabled", true);
+        $("#compareBtnText").addClass("d-none");
+        $("#compareSpinner").removeClass("d-none");
+
+        $.ajax({
+            url: "/api/compare-models",
+            type: "POST",
+            data: formData,
+            processData: false,
+            contentType: false,
+            dataType: "json",
+            success: function (responseJson) {
+                renderComparisonResult(responseJson);
+            },
+            error: function (jqXHR) {
+                let errMsg = "Възникна грешка при сравнението на моделите.";
+                if (jqXHR.responseJSON && jqXHR.responseJSON.error) {
+                    errMsg = jqXHR.responseJSON.error;
+                }
+                showError(errMsg);
+            },
+            complete: function () {
+                $("#compareModelsBtn").prop("disabled", false);
+                $("#compareSpinner").addClass("d-none");
+                $("#compareBtnText").removeClass("d-none");
             }
         });
     });
