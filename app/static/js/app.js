@@ -166,7 +166,7 @@ $(function () {
         $("#nutritionSummaryContent").removeClass("d-none");
     }
 
-        // Избраната снимка (файл или примерна) във FormData; null и съобщение за грешка, ако няма снимка
+    // Избраната снимка (файл или примерна) във FormData; null и съобщение за грешка, ако няма снимка
     function createImageFormData() {
         const fileInput = $("#imageInput")[0];
         const hasUploadedFile = fileInput.files && fileInput.files.length > 0;
@@ -248,7 +248,7 @@ $(function () {
         });
     });
 
-        // Задача 2: паралелно сравнение на двата модела чрез /api/compare-models
+    // Задача 2: паралелно сравнение на двата модела чрез /api/compare-models
     $("#compareModelsBtn").on("click", function () {
         hideError();
 
