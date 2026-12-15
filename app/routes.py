@@ -3,6 +3,8 @@
 """
 
 from __future__ import annotations
+import asyncio
+import time
 from flask import Blueprint, current_app, jsonify, render_template, request
 
 from .config import AppConfig
@@ -88,6 +90,35 @@ async def analyze_async():
             prepared_img, model_name=requested_model
         )
         return jsonify(result.to_dict()), 200
+    except ImageValidationError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except GeminiServiceError as exc:
+        return jsonify({"error": str(exc)}), exc.status_code
+
+
+@web_bp.post("/api/compare-models")
+async def compare_models():
+    """Асинхронно паралелно сравнение на два Gemini модела върху една и съща снимка."""
+    try:
+        prepared_img = _extract_uploaded_image()
+        gemini_client = _get_gemini_client()
+        start_time = time.perf_counter()
+        # Официалните заместители на gemini-2.5-flash и gemini-2.0-flash от условието
+        first_result, second_result = await asyncio.gather(
+            gemini_client.analyze_image_async(prepared_img, model_name="gemini-3.5-flash-lite"),
+            gemini_client.analyze_image_async(prepared_img, model_name="gemini-3.6-flash"),
+        )
+        execution_time_seconds = time.perf_counter() - start_time
+        average_kcal = (
+            first_result.totals.estimated_kcal + second_result.totals.estimated_kcal
+        ) / 2
+        return jsonify(
+            {
+                "execution_time_seconds": round(execution_time_seconds, 2),
+                "results": [first_result.to_dict(), second_result.to_dict()],
+                "average_estimated_kcal": round(average_kcal, 1),
+            }
+        ), 200
     except ImageValidationError as exc:
         return jsonify({"error": str(exc)}), 400
     except GeminiServiceError as exc:
